@@ -1,0 +1,2182 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>AURA — Assistente Pessoal</title>
+
+    <!-- Meta Tags PWA (iPhone Safari & Android Chrome) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="AURA">
+    <meta name="theme-color" content="#04070d">
+
+    <!-- Ícone SVG em Data-URI -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%2304070d'/%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%2300e5ff' stop-opacity='1'/%3E%3Cstop offset='60%25' stop-color='%230284c7' stop-opacity='0.55'/%3E%3Cstop offset='100%25' stop-color='%2304070d' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='64' cy='64' r='46' fill='url(%23g)'/%3E%3Ccircle cx='64' cy='64' r='26' fill='none' stroke='%2300e5ff' stroke-width='2.5' stroke-dasharray='6 6'/%3E%3Ccircle cx='64' cy='64' r='9' fill='%23ffffff'/%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' fill='%2304070d'/%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%2300e5ff' stop-opacity='1'/%3E%3Cstop offset='60%25' stop-color='%230284c7' stop-opacity='0.55'/%3E%3Cstop offset='100%25' stop-color='%2304070d' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='64' cy='64' r='46' fill='url(%23g)'/%3E%3Ccircle cx='64' cy='64' r='26' fill='none' stroke='%2300e5ff' stroke-width='2.5' stroke-dasharray='6 6'/%3E%3Ccircle cx='64' cy='64' r='9' fill='%23ffffff'/%3E%3C/svg%3E">
+
+    <!-- Puter.js carregado em defer para nunca bloquear o arranque -->
+    <script src="https://js.puter.com/v2/" defer></script>
+
+    <style>
+        :root {
+            --bg-deep: #04070d;
+            --bg-mid: #0a1020;
+            --surface: rgba(12, 18, 32, 0.82);
+            --surface-soft: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.1);
+            --text: #eef2f9;
+            --muted: #8b9bb4;
+            --accent: #00e5ff;
+            --accent-glow: rgba(0, 229, 255, 0.15);
+            --green: #10b981;
+            --amber: #f59e0b;
+            --red: #ef4444;
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: var(--bg-deep);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+            overscroll-behavior: none;
+            user-select: none;
+        }
+
+        #ambientBg {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at 50% 44%, var(--accent-glow) 0%, var(--bg-mid) 45%, var(--bg-deep) 100%);
+            transition: background 0.6s ease;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        #sphereCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        #sphereHitArea {
+            position: fixed;
+            top: 44%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: min(64vw, 270px);
+            height: min(64vw, 270px);
+            z-index: 10;
+            background: transparent;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            touch-action: manipulation;
+            outline: none;
+        }
+
+        .top-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 50;
+            pointer-events: auto;
+            padding: calc(14px + var(--safe-top)) 18px 10px;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+        }
+
+        .brand-block {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .brand-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .brand-name {
+            margin: 0;
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: 0.24em;
+            color: #ffffff;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.9);
+            transition: background 0.3s ease, box-shadow 0.3s ease;
+            flex-shrink: 0;
+        }
+        .status-dot.amber {
+            background: var(--amber);
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.9);
+        }
+        .status-dot.red {
+            background: var(--red);
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.9);
+        }
+
+        .status-text {
+            font-size: 0.68rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--muted);
+            font-weight: 600;
+        }
+
+        #btnSettings {
+            position: relative;
+            z-index: 60;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: 1px solid var(--border);
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+        #btnSettings:active {
+            transform: scale(0.92);
+            background: rgba(30, 41, 59, 0.9);
+        }
+
+        .bottom-area {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 20;
+            pointer-events: none;
+            padding: 0 22px calc(96px + var(--safe-bottom));
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        #subtitleText {
+            max-width: 540px;
+            text-align: center;
+            font-size: 0.92rem;
+            line-height: 1.48;
+            font-weight: 400;
+            color: rgba(238, 242, 249, 0.92);
+            text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            min-height: 1.4em;
+        }
+        #subtitleText.user-voice {
+            font-style: italic;
+            color: rgba(186, 230, 253, 0.95);
+        }
+
+        .action-row {
+            pointer-events: auto;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .pill-btn {
+            padding: 9px 16px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: #e2e8f0;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .pill-btn.amber {
+            border-color: rgba(245, 158, 11, 0.55);
+            background: rgba(245, 158, 11, 0.18);
+            color: #fef3c7;
+        }
+        .pill-btn.red {
+            border-color: rgba(239, 68, 68, 0.45);
+            background: rgba(239, 68, 68, 0.16);
+            color: #fecaca;
+        }
+
+        #toast {
+            position: fixed;
+            top: calc(74px + var(--safe-top));
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 150;
+            max-width: 90vw;
+            padding: 10px 16px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            color: #f8fafc;
+            font-size: 0.8rem;
+            text-align: center;
+            display: none;
+            pointer-events: none;
+        }
+        #toast.show { display: block; }
+
+        #settingsModal {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: rgba(4, 7, 13, 0.96);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            display: none;
+            flex-direction: column;
+        }
+        #settingsModal.open { display: flex; }
+
+        .modal-header {
+            padding: calc(14px + var(--safe-top)) 18px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .modal-title {
+            margin: 0;
+            font-size: 0.92rem;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+
+        #btnCloseSettings {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 1px solid var(--border);
+            background: var(--surface-soft);
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .tabs-nav {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .tab-btn {
+            padding: 10px 4px;
+            border-radius: 12px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--muted);
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .tab-btn.active {
+            background: rgba(0, 229, 255, 0.14);
+            border-color: rgba(0, 229, 255, 0.35);
+            color: #e0f2fe;
+        }
+
+        .modal-body {
+            flex: 1;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 16px 16px calc(96px + var(--safe-bottom));
+            user-select: text;
+        }
+
+        .tab-panel { display: none; flex-direction: column; gap: 14px; }
+        .tab-panel.active { display: flex; }
+
+        .card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .section-label {
+            margin: 0;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--muted);
+            font-weight: 700;
+        }
+
+        .field { display: flex; flex-direction: column; gap: 6px; }
+        .field label { font-size: 0.75rem; color: var(--muted); }
+
+        input[type="text"],
+        input[type="password"],
+        input[type="url"],
+        select,
+        textarea {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.45);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 11px 12px;
+            color: #ffffff;
+            font-size: 0.86rem;
+            font-family: inherit;
+            outline: none;
+        }
+        input:focus, select:focus, textarea:focus { border-color: rgba(0, 229, 255, 0.6); }
+        select option { background: #0b1222; color: #ffffff; }
+
+        .row { display: flex; gap: 8px; align-items: center; }
+        .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .wrap { flex-wrap: wrap; }
+
+        .btn {
+            border: 1px solid var(--border);
+            background: var(--surface-soft);
+            color: var(--text);
+            padding: 11px 14px;
+            border-radius: 12px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            touch-action: manipulation;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .btn:active { transform: scale(0.96); }
+        .btn-primary { background: rgba(0, 229, 255, 0.16); border-color: rgba(0, 229, 255, 0.45); color: #cffafe; }
+        .btn-amber { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45); color: #fde68a; }
+        .btn-danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+        .btn-sm { padding: 7px 11px; font-size: 0.74rem; border-radius: 10px; }
+
+        .mode-card {
+            width: 100%;
+            padding: 12px;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.3);
+            color: var(--text);
+            text-align: left;
+            cursor: pointer;
+        }
+        .mode-card.active { border-color: rgba(16, 185, 129, 0.6); background: rgba(16, 185, 129, 0.1); }
+        .mode-card.active-amber { border-color: rgba(245, 158, 11, 0.6); background: rgba(245, 158, 11, 0.1); }
+        .mode-card.active-red { border-color: rgba(239, 68, 68, 0.6); background: rgba(239, 68, 68, 0.1); }
+        .mode-title { font-size: 0.86rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        .mode-desc { font-size: 0.74rem; color: var(--muted); margin-top: 4px; line-height: 1.38; }
+
+        .dot-sm { width: 8px; height: 8px; border-radius: 50%; background: #475569; flex-shrink: 0; }
+        .dot-sm.green { background: var(--green); box-shadow: 0 0 8px var(--green); }
+        .dot-sm.amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+        .dot-sm.red { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+        .seg-switch {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            padding: 4px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--border);
+        }
+        .seg-btn {
+            padding: 9px 8px;
+            border-radius: 9px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--muted);
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .seg-btn.active { background: rgba(0, 229, 255, 0.16); border-color: rgba(0, 229, 255, 0.4); color: #e0f2fe; }
+
+        .inline-msg {
+            font-size: 0.76rem;
+            line-height: 1.42;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(245, 158, 11, 0.12);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            color: #fde68a;
+        }
+
+        .preset-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+        .preset-btn {
+            padding: 7px 11px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.05);
+            color: #cbd5e1;
+            font-size: 0.73rem;
+            cursor: pointer;
+        }
+        .preset-btn.selected { background: rgba(0, 229, 255, 0.18); border-color: rgba(0, 229, 255, 0.45); color: #e0f2fe; }
+
+        .list-item {
+            padding: 11px 12px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            cursor: pointer;
+        }
+        .list-item.active { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.09); }
+        .list-item.current { border-color: rgba(0, 229, 255, 0.5); background: rgba(0, 229, 255, 0.08); }
+
+        .chat-box { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px; }
+        .msg-bubble { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 0.83rem; line-height: 1.45; white-space: pre-wrap; }
+        .msg-user { align-self: flex-end; background: rgba(255, 255, 255, 0.12); border-bottom-right-radius: 4px; }
+        .msg-model { align-self: flex-start; background: rgba(0, 229, 255, 0.1); border: 1px solid rgba(0, 229, 255, 0.24); border-bottom-left-radius: 4px; }
+
+        .chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-soft); color: var(--muted); font-size: 0.74rem; cursor: pointer; }
+        .chip.active { background: rgba(0, 229, 255, 0.18); border-color: rgba(0, 229, 255, 0.45); color: #e0f2fe; }
+
+        .theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .theme-btn { padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: rgba(0, 0, 0, 0.28); color: var(--text); font-size: 0.78rem; display: flex; align-items: center; gap: 9px; cursor: pointer; }
+        .theme-btn.active { border-color: rgba(0, 229, 255, 0.65); background: rgba(255, 255, 255, 0.1); }
+        .swatch { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
+
+        .note-card { padding: 12px; border-radius: 14px; border: 1px solid var(--border); background: rgba(0, 0, 0, 0.26); display: flex; flex-direction: column; gap: 8px; }
+        .badge { font-size: 0.67rem; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); }
+        .badge-Ideia { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.4); color: #fcd34d; }
+        .badge-Projeto { background: rgba(0, 229, 255, 0.15); border-color: rgba(0, 229, 255, 0.4); color: #67e8f9; }
+        .badge-Tarefa { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+        .badge-Gravação { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+
+        .diag-box { font-size: 0.74rem; color: var(--muted); background: rgba(0, 0, 0, 0.35); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; line-height: 1.5; }
+        .tip-box { font-size: 0.74rem; color: #bae6fd; background: rgba(0, 229, 255, 0.08); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 12px; padding: 10px 12px; line-height: 1.48; }
+        .empty-msg { text-align: center; color: var(--muted); font-size: 0.78rem; padding: 14px 8px; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="ambientBg"></div>
+    <canvas id="sphereCanvas"></canvas>
+
+    <button id="sphereHitArea" type="button" aria-label="Tocar na esfera para falar"></button>
+
+    <header class="top-header">
+        <div class="brand-block">
+            <div class="brand-row">
+                <h1 id="assistantName" class="brand-name">AURA</h1>
+                <span id="statusDot" class="status-dot" title="Estado da IA"></span>
+            </div>
+            <span id="statusLabel" class="status-text">EM REPOUSO</span>
+        </div>
+
+        <button id="btnSettings" type="button" aria-label="Abrir Configurações">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+        </button>
+    </header>
+
+    <section class="bottom-area">
+        <div id="subtitleText"></div>
+        <div class="action-row">
+            <button id="btnRetryAI" type="button" class="pill-btn hidden">Repetir</button>
+            <button id="btnRecordAudio" type="button" class="pill-btn">Gravar Áudio</button>
+            <button id="btnQuickChat" type="button" class="pill-btn hidden">Escrever</button>
+            <button id="btnEndSession" type="button" class="pill-btn red hidden">Terminar</button>
+            <button id="btnMainPuterLogin" type="button" class="pill-btn amber hidden">Entrar na Conta Puter (Grátis)</button>
+        </div>
+    </section>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+    <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;">
+
+    <!-- MODAL DE CONFIGURAÇÕES -->
+    <div id="settingsModal" role="dialog" aria-modal="true" aria-label="Configurações">
+        <div class="modal-header">
+            <h2 class="modal-title">Configurações</h2>
+            <button id="btnCloseSettings" type="button" aria-label="Fechar Configurações">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+
+        <nav class="tabs-nav" role="tablist">
+            <button class="tab-btn active" data-tab="api" type="button">IA / API</button>
+            <button class="tab-btn" data-tab="conversas" type="button">Conversas</button>
+            <button class="tab-btn" data-tab="ideias" type="button">Ideias</button>
+            <button class="tab-btn" data-tab="voz" type="button">Voz & Visual</button>
+        </nav>
+
+        <div class="modal-body">
+
+            <!-- TAB 1: IA / API -->
+            <section id="tab-api" class="tab-panel active">
+                <div class="card">
+                    <p class="section-label">Modo de Inteligência Artificial</p>
+
+                    <button type="button" class="mode-card" id="modeFreeBtn" data-mode="free">
+                        <div class="mode-title"><span class="dot-sm" id="dotModeFree"></span> Gratuito sem Chave (Cadeia Automática)</div>
+                        <div class="mode-desc">Tenta automaticamente Pollinations.ai, Hugging Face Router e fallback local inteligente se a rede falhar.</div>
+                    </button>
+
+                    <button type="button" class="mode-card" id="modeKeysBtn" data-mode="keys">
+                        <div class="mode-title"><span class="dot-sm" id="dotModeKeys"></span> Chaves API</div>
+                        <div class="mode-desc">Guarda várias chaves (Groq, Google Gemini, OpenRouter :free, Mistral ou Ollama/Personalizado).</div>
+                    </button>
+
+                    <button type="button" class="mode-card" id="modeOfflineBtn" data-mode="offline">
+                        <div class="mode-title"><span class="dot-sm" id="dotModeOffline"></span> Modo Gravador (Offline)</div>
+                        <div class="mode-desc">Sem chamadas de IA. Transcreve a tua voz em pt-PT e guarda diretamente no Caderno de Ideias.</div>
+                    </button>
+                </div>
+
+                <div class="card" id="panelFree">
+                    <p class="section-label">Motor Gratuito</p>
+                    <div class="seg-switch">
+                        <button type="button" class="seg-btn" id="segPollinations" data-engine="pollinations">Auto Free (Pollinations + HF)</button>
+                        <button type="button" class="seg-btn" id="segPuter" data-engine="puter">Puter.js (Conta Grátis)</button>
+                    </div>
+
+                    <div id="subPollinations" style="font-size:0.78rem; color:#a7f3d0; line-height:1.45;">
+                        Cadeia gratuita ativa: tenta Pollinations.ai, depois Hugging Face público e, se ambos falharem, responde com o fallback local sem bloquear.
+                    </div>
+
+                    <div id="subPuter" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+                        <div class="row-between" style="padding:10px 12px; border-radius:12px; background:rgba(0,0,0,0.3); border:1px solid var(--border);">
+                            <div>
+                                <div style="font-size:0.68rem; color:var(--muted); text-transform:uppercase;">Conta Puter</div>
+                                <div id="puterAuthStatus" style="font-size:0.84rem; font-weight:600; color:#fde68a;">Sessão não iniciada</div>
+                            </div>
+                            <button id="btnPuterLogout" type="button" class="btn btn-sm btn-danger hidden">Terminar Sessão</button>
+                        </div>
+
+                        <button id="btnPuterLogin" type="button" class="btn btn-amber">Entrar na Conta Puter (Grátis)</button>
+                        <div id="puterInlineMsg" class="inline-msg hidden"></div>
+
+                        <div class="field">
+                            <label for="puterModelSelect">Modelo Gratuito Puter</label>
+                            <select id="puterModelSelect">
+                                <option value="gpt-4o-mini">GPT-4o Mini</option>
+                                <option value="claude-3-5-sonnet">Claude 3.5 Sonnet</option>
+                                <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+                                <option value="deepseek-chat">DeepSeek Chat</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card hidden" id="panelKeysAdd">
+                    <p class="section-label">Presets Rápidos</p>
+                    <div class="preset-grid">
+                        <button type="button" class="preset-btn" data-preset="groq">Groq</button>
+                        <button type="button" class="preset-btn" data-preset="gemini">Google Gemini</button>
+                        <button type="button" class="preset-btn" data-preset="openrouter">OpenRouter (:free)</button>
+                        <button type="button" class="preset-btn" data-preset="mistral">Mistral</button>
+                        <button type="button" class="preset-btn" data-preset="custom">Personalizado / Ollama</button>
+                    </div>
+
+                    <div class="field">
+                        <label for="apiLabel">Nome / Etiqueta</label>
+                        <input id="apiLabel" type="text" placeholder="Ex: Groq Pessoal">
+                    </div>
+                    <div class="row">
+                        <div class="field" style="flex:1;">
+                            <label for="apiProvider">Fornecedor</label>
+                            <select id="apiProvider">
+                                <option value="openai">OpenAI Compatível</option>
+                                <option value="gemini">Google Gemini</option>
+                            </select>
+                        </div>
+                        <div class="field" style="flex:1;">
+                            <label for="apiModel">Modelo</label>
+                            <input id="apiModel" type="text" placeholder="llama-3.3-70b-versatile">
+                        </div>
+                    </div>
+                    <div class="field" id="apiEndpointWrap">
+                        <label for="apiEndpoint">Endpoint URL</label>
+                        <input id="apiEndpoint" type="url" placeholder="https://api.groq.com/openai/v1/chat/completions">
+                    </div>
+                    <div class="field">
+                        <label for="apiKeyInput">Chave API</label>
+                        <input id="apiKeyInput" type="password" autocomplete="off" placeholder="Cola a chave API aqui...">
+                    </div>
+                    <button id="btnAddKey" type="button" class="btn btn-primary">Guardar e Ativar Chave</button>
+                </div>
+
+                <div class="card hidden" id="panelKeysList">
+                    <p class="section-label">Chaves Guardadas (toca para ativar)</p>
+                    <div id="keysList" style="display:flex; flex-direction:column; gap:8px;"></div>
+                </div>
+            </section>
+
+            <!-- TAB 2: CONVERSAS -->
+            <section id="tab-conversas" class="tab-panel">
+                <div class="card">
+                    <div class="row-between">
+                        <p class="section-label">Conversa Atual</p>
+                        <button id="btnNewConv" type="button" class="btn btn-sm btn-primary">+ Nova Conversa</button>
+                    </div>
+                    <div id="chatMessages" class="chat-box"></div>
+                    <div class="row">
+                        <input id="chatInput" type="text" placeholder="Escreve uma mensagem..." autocomplete="off">
+                        <button id="btnSendChat" type="button" class="btn btn-primary">Enviar</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <p class="section-label">Exportar e Carregar Backups</p>
+                    <div class="row wrap">
+                        <button id="btnExportJson" type="button" class="btn btn-sm btn-primary">Exportar Backup (.json)</button>
+                        <button id="btnExportConvMd" type="button" class="btn btn-sm">Exportar Conversa (.md)</button>
+                        <button id="btnImportJson" type="button" class="btn btn-sm btn-amber">Carregar Backup (.json)</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <p class="section-label">Conversas Anteriores</p>
+                    <div id="convsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+                </div>
+            </section>
+
+            <!-- TAB 3: IDEIAS -->
+            <section id="tab-ideias" class="tab-panel">
+                <div class="card">
+                    <div class="row wrap">
+                        <button id="btnSynthesize" type="button" class="btn btn-amber" style="flex:1;">Sintetizar Conversa</button>
+                        <button id="btnExportIdeasMd" type="button" class="btn btn-sm">Exportar Ideias (.md)</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <p class="section-label">Nova Nota no Caderno</p>
+                    <div class="row">
+                        <input id="noteTitle" type="text" placeholder="Título..." style="flex:2;">
+                        <select id="noteCat" style="flex:1;">
+                            <option value="Ideia">Ideia</option>
+                            <option value="Projeto">Projeto</option>
+                            <option value="Tarefa">Tarefa</option>
+                            <option value="Gravação">Gravação</option>
+                        </select>
+                    </div>
+                    <textarea id="noteBody" rows="3" placeholder="Detalhes da ideia ou projeto..."></textarea>
+                    <button id="btnAddNote" type="button" class="btn btn-primary">Guardar no Caderno</button>
+                </div>
+
+                <div class="card">
+                    <input id="noteSearch" type="text" placeholder="Pesquisar ideias...">
+                    <div class="row wrap" id="noteFilters">
+                        <button type="button" class="chip active" data-cat="Todas">Todas</button>
+                        <button type="button" class="chip" data-cat="Ideia">Ideia</button>
+                        <button type="button" class="chip" data-cat="Projeto">Projeto</button>
+                        <button type="button" class="chip" data-cat="Tarefa">Tarefa</button>
+                        <button type="button" class="chip" data-cat="Gravação">Gravação</button>
+                    </div>
+                    <div id="notesList" style="display:flex; flex-direction:column; gap:10px;"></div>
+                </div>
+            </section>
+
+            <!-- TAB 4: VOZ & VISUAL -->
+            <section id="tab-voz" class="tab-panel">
+                <div class="card">
+                    <p class="section-label">Identidade e Núcleo Cromático</p>
+                    <div class="field">
+                        <label for="prefName">Nome do Assistente</label>
+                        <input id="prefName" type="text" maxlength="16" value="AURA">
+                    </div>
+                    <div class="theme-grid">
+                        <button type="button" class="theme-btn" data-theme="cyan"><span class="swatch" style="background:#00e5ff;"></span> Ciano Cyber</button>
+                        <button type="button" class="theme-btn" data-theme="gold"><span class="swatch" style="background:#fbbf24;"></span> Dourado Jarvis</button>
+                        <button type="button" class="theme-btn" data-theme="violet"><span class="swatch" style="background:#d946ef;"></span> Violeta Néon</button>
+                        <button type="button" class="theme-btn" data-theme="crimson"><span class="swatch" style="background:#f43f5e;"></span> Carmesim Core</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <p class="section-label">Voz e Áudio (pt-PT)</p>
+                    <div class="row-between">
+                        <div>
+                            <div style="font-size:0.84rem; font-weight:600;">Conversa Contínua</div>
+                            <div style="font-size:0.71rem; color:var(--muted);">Mantém-se a ouvir até dizeres «conversa terminada»</div>
+                        </div>
+                        <input id="prefContinuous" type="checkbox" checked style="width:20px; height:20px; accent-color:#00e5ff;">
+                    </div>
+                    <div class="row-between">
+                        <span style="font-size:0.84rem;">Resposta por Voz (TTS)</span>
+                        <input id="prefTts" type="checkbox" checked style="width:20px; height:20px; accent-color:#00e5ff;">
+                    </div>
+
+                    <div class="field">
+                        <label for="prefVoiceEngine">Motor de Voz</label>
+                        <select id="prefVoiceEngine">
+                            <option value="system">Voz do Sistema (Otimizada — Sem Login)</option>
+                            <option value="puter">Voz Neural IA (Puter.js — Grátis)</option>
+                            <option value="elevenlabs">ElevenLabs API Direta (Chave Grátis)</option>
+                        </select>
+                    </div>
+
+                    <div id="voicePanelSystem" style="display:flex; flex-direction:column; gap:10px;">
+                        <div class="field">
+                            <label for="prefVoice">Voz do Dispositivo</label>
+                            <select id="prefVoice">
+                                <option value="">Automática (Prioridade Melhorada/Neural pt-PT)</option>
+                            </select>
+                        </div>
+                        <div class="tip-box">
+                            <strong>Dica iPhone:</strong> para voz humana offline, vai a <em>Definições → Acessibilidade → Conteúdo Falado → Vozes → Português (Portugal)</em> e descarrega <strong>«Joana (Melhorada)»</strong> ou <strong>«Catarina (Melhorada)»</strong>.
+                        </div>
+                    </div>
+
+                    <div id="voicePanelPuter" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+                        <div class="field">
+                            <label for="prefPuterVoice">Voz Neural Puter.js</label>
+                            <select id="prefPuterVoice">
+                                <option value="nova">OpenAI Nova (Feminina Natural)</option>
+                                <option value="shimmer">OpenAI Shimmer (Suave Expressiva)</option>
+                                <option value="onyx">OpenAI Onyx (Masculina Profunda)</option>
+                                <option value="ines">AWS Polly Inês Neural (Português PT)</option>
+                                <option value="elevenlabs">ElevenLabs Multilingual v2 (Ultra-realista)</option>
+                            </select>
+                        </div>
+                        <button id="btnVoicePuterLogin" type="button" class="btn btn-amber hidden">Entrar na Conta Puter para ativar Voz Neural</button>
+                    </div>
+
+                    <div id="voicePanelEleven" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+                        <div class="field">
+                            <label for="prefElevenKey">Chave API ElevenLabs (10.000 chars/mês grátis)</label>
+                            <input id="prefElevenKey" type="password" autocomplete="off" placeholder="sk_...">
+                        </div>
+                        <div class="field">
+                            <label for="prefElevenVoice">Voz ElevenLabs (Multilingual v2)</label>
+                            <select id="prefElevenVoice">
+                                <option value="21m00Tcm4TlvDq8ikWAM">Rachel (Feminina Calma)</option>
+                                <option value="EXAVITQu4vr4xnSDxMaL">Bella (Feminina Suave)</option>
+                                <option value="ErXwobaYiN019PkySvjV">Antoni (Masculina Expressiva)</option>
+                                <option value="pNInz6obpgDQGcFmaJgB">Adam (Masculina Profunda)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <div class="row-between">
+                            <label for="prefRate">Velocidade da Voz</label>
+                            <span id="prefRateVal" style="font-size:0.78rem; color:#67e8f9;">1.05x</span>
+                        </div>
+                        <input id="prefRate" type="range" min="0.75" max="1.35" step="0.05" value="1.05">
+                    </div>
+                    <button id="btnTestVoice" type="button" class="btn btn-primary">Testar Voz</button>
+                </div>
+
+                <div class="card">
+                    <p class="section-label">Diagnóstico do Dispositivo</p>
+                    <div id="diagBox" class="diag-box">A verificar capacidades...</div>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            /* ========================================================================
+             * 1. MODAL DE CONFIGURAÇÕES
+             * ======================================================================== */
+            const settingsModal = document.getElementById('settingsModal');
+            const btnSettings = document.getElementById('btnSettings');
+            const btnCloseSettings = document.getElementById('btnCloseSettings');
+
+            function switchTab(tab) {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+                document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
+            }
+
+            function openSettings(tabName) {
+                settingsModal.classList.add('open');
+                if (tabName) switchTab(tabName);
+                if (typeof loadVoices === 'function') loadVoices();
+                if (typeof updateDiagnostics === 'function') updateDiagnostics();
+                if (typeof renderActiveChat === 'function') renderActiveChat();
+            }
+
+            function closeSettings() {
+                settingsModal.classList.remove('open');
+            }
+
+            btnSettings.addEventListener('click', function () { openSettings(); });
+            btnCloseSettings.addEventListener('click', closeSettings);
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+            /* ========================================================================
+             * 2. ESTADO GLOBAL E ARMAZENAMENTO
+             * ======================================================================== */
+            const STORE = {
+                PREFS: 'aura_v5_prefs',
+                KEYS: 'aura_v5_keys',
+                CONVS: 'aura_v5_convs',
+                NOTES: 'aura_v5_notes'
+            };
+
+            const PRESETS = {
+                groq: { label: 'Groq (Grátis)', provider: 'openai', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile' },
+                gemini: { label: 'Google Gemini', provider: 'gemini', endpoint: '', model: 'gemini-2.5-flash' },
+                openrouter: { label: 'OpenRouter (:free)', provider: 'openai', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free' },
+                mistral: { label: 'Mistral', provider: 'openai', endpoint: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest' },
+                custom: { label: 'Personalizado / Ollama', provider: 'openai', endpoint: 'http://localhost:11434/v1/chat/completions', model: 'llama3.2' }
+            };
+
+            const THEMES = {
+                cyan:    { primary: [0, 229, 255],   secondary: [56, 189, 248],  glow: 'rgba(0, 229, 255, 0.15)' },
+                gold:    { primary: [251, 191, 36],  secondary: [245, 158, 11],  glow: 'rgba(251, 191, 36, 0.15)' },
+                violet:  { primary: [217, 70, 239],  secondary: [139, 92, 246],  glow: 'rgba(217, 70, 239, 0.16)' },
+                crimson: { primary: [244, 63, 94],   secondary: [251, 113, 133], glow: 'rgba(244, 63, 94, 0.16)' }
+            };
+
+            const STATE_COLORS = {
+                listening: { primary: [16, 185, 129], secondary: [0, 229, 255],  glow: 'rgba(16, 185, 129, 0.19)' },
+                thinking:  { primary: [139, 92, 246], secondary: [59, 130, 246], glow: 'rgba(139, 92, 246, 0.21)' }
+            };
+
+            let prefs = {
+                name: 'AURA',
+                theme: 'cyan',
+                continuousMode: true,
+                ttsEnabled: true,
+                voiceEngine: 'system',
+                voiceURI: '',
+                puterVoicePreset: 'nova',
+                elevenKey: '',
+                elevenVoiceId: '21m00Tcm4TlvDq8ikWAM',
+                voiceRate: 1.05,
+                aiMode: 'free',
+                freeEngine: 'pollinations',
+                puterModel: 'gpt-4o-mini',
+                activeKeyId: null
+            };
+
+            let apiKeys = [];
+            let conversations = [];
+            let activeConvId = null;
+            let notes = [];
+            let noteFilter = 'Todas';
+
+            let appState = 'idle';
+            let inContinuousSession = false;
+            let silentRetries = 0;
+            let autoRestartTimer = null;
+            let puterUser = null;
+            let audioUnlocked = false;
+            let activeAbortController = null;
+            let lastFailedPrompt = '';
+            let lastProviderUsed = '';
+
+            function savePrefs() { try { localStorage.setItem(STORE.PREFS, JSON.stringify(prefs)); } catch (e) {} syncUI(); }
+            function saveKeys() { try { localStorage.setItem(STORE.KEYS, JSON.stringify(apiKeys)); } catch (e) {} renderKeys(); syncUI(); }
+            function saveConvs() { try { localStorage.setItem(STORE.CONVS, JSON.stringify(conversations)); } catch (e) {} renderConversations(); renderActiveChat(); }
+            function saveNotes() { try { localStorage.setItem(STORE.NOTES, JSON.stringify(notes)); } catch (e) {} renderNotes(); }
+
+            function createNewConversation(shouldSave) {
+                const conv = {
+                    id: 'conv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    title: 'Nova Conversa',
+                    updatedAt: new Date().toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+                    messages: []
+                };
+                conversations.unshift(conv);
+                activeConvId = conv.id;
+                if (shouldSave) saveConvs();
+                return conv;
+            }
+
+            function loadStorage() {
+                try {
+                    const p = localStorage.getItem(STORE.PREFS);
+                    if (p) prefs = Object.assign({}, prefs, JSON.parse(p));
+                    const k = localStorage.getItem(STORE.KEYS);
+                    if (k) apiKeys = JSON.parse(k);
+                    const c = localStorage.getItem(STORE.CONVS);
+                    if (c) conversations = JSON.parse(c);
+                    const n = localStorage.getItem(STORE.NOTES);
+                    if (n) notes = JSON.parse(n);
+                } catch (e) {}
+                if (!conversations.length) createNewConversation(false);
+                else activeConvId = conversations[0].id;
+            }
+
+            function getActiveKey() { return apiKeys.find(k => k.id === prefs.activeKeyId) || null; }
+
+            function getAIStatus() {
+                if (prefs.aiMode === 'free') {
+                    if (prefs.freeEngine === 'pollinations') return 'ready';
+                    return puterUser ? 'ready' : 'needs_login';
+                }
+                if (prefs.aiMode === 'keys') return getActiveKey() ? 'ready' : 'offline';
+                return 'offline';
+            }
+
+            function getActiveConv() {
+                let conv = conversations.find(c => c.id === activeConvId);
+                if (!conv) conv = createNewConversation(false);
+                return conv;
+            }
+
+            /* ========================================================================
+             * 3. UI, TOAST E BOTÕES RÁPIDOS
+             * ======================================================================== */
+            const ambientBg = document.getElementById('ambientBg');
+            const assistantNameEl = document.getElementById('assistantName');
+            const statusDotEl = document.getElementById('statusDot');
+            const statusLabelEl = document.getElementById('statusLabel');
+            const subtitleEl = document.getElementById('subtitleText');
+            const btnRetryAI = document.getElementById('btnRetryAI');
+            const btnRecordAudio = document.getElementById('btnRecordAudio');
+            const btnQuickChat = document.getElementById('btnQuickChat');
+            const btnEndSession = document.getElementById('btnEndSession');
+            const btnMainPuterLogin = document.getElementById('btnMainPuterLogin');
+            const toastEl = document.getElementById('toast');
+            const puterInlineMsg = document.getElementById('puterInlineMsg');
+            let toastTimer = null;
+
+            function showToast(msg) {
+                toastEl.textContent = msg;
+                toastEl.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3400);
+            }
+
+            function setSubtitle(text, isUser) {
+                subtitleEl.textContent = text ? (isUser ? '“' + text + '”' : text) : '';
+                subtitleEl.classList.toggle('user-voice', Boolean(isUser));
+            }
+
+            function setAppState(newState) {
+                appState = newState;
+                const theme = THEMES[prefs.theme] || THEMES.cyan;
+                const tag = lastProviderUsed ? ' · ' + lastProviderUsed : '';
+                if (newState === 'idle') {
+                    const st = getAIStatus();
+                    if (st === 'ready') statusLabelEl.textContent = 'EM REPOUSO' + tag;
+                    else if (st === 'needs_login') statusLabelEl.textContent = 'LOGIN PUTER NECESSÁRIO';
+                    else statusLabelEl.textContent = 'MODO GRAVADOR';
+                    ambientBg.style.setProperty('--accent-glow', theme.glow);
+                } else if (newState === 'listening') {
+                    statusLabelEl.textContent = inContinuousSession ? 'CONVERSA ATIVA · A OUVIR' : 'A OUVIR...';
+                    ambientBg.style.setProperty('--accent-glow', STATE_COLORS.listening.glow);
+                } else if (newState === 'waiting') {
+                    statusLabelEl.textContent = 'EM ESPERA · TOCA PARA FALAR';
+                    ambientBg.style.setProperty('--accent-glow', theme.glow);
+                } else if (newState === 'thinking') {
+                    statusLabelEl.textContent = 'A PROCESSAR... · TOCA P/ CANCELAR';
+                    ambientBg.style.setProperty('--accent-glow', STATE_COLORS.thinking.glow);
+                } else if (newState === 'speaking') {
+                    statusLabelEl.textContent = 'A FALAR...' + tag;
+                    ambientBg.style.setProperty('--accent-glow', theme.glow);
+                }
+                btnEndSession.classList.toggle('hidden', !inContinuousSession);
+            }
+
+            function syncUI() {
+                assistantNameEl.textContent = prefs.name || 'AURA';
+                document.title = (prefs.name || 'AURA') + ' — Assistente Pessoal';
+
+                const st = getAIStatus();
+                statusDotEl.className = 'status-dot' + (st === 'needs_login' ? ' amber' : (st === 'offline' ? ' red' : ''));
+                btnMainPuterLogin.classList.toggle('hidden', st !== 'needs_login');
+
+                const freeReady = prefs.freeEngine === 'pollinations' || Boolean(puterUser);
+                document.getElementById('modeFreeBtn').className = 'mode-card' + (prefs.aiMode === 'free' ? (freeReady ? ' active' : ' active-amber') : '');
+                document.getElementById('modeKeysBtn').className = 'mode-card' + (prefs.aiMode === 'keys' ? (getActiveKey() ? ' active' : ' active-red') : '');
+                document.getElementById('modeOfflineBtn').className = 'mode-card' + (prefs.aiMode === 'offline' ? ' active-red' : '');
+
+                document.getElementById('dotModeFree').className = 'dot-sm' + (prefs.aiMode === 'free' ? (freeReady ? ' green' : ' amber') : '');
+                document.getElementById('dotModeKeys').className = 'dot-sm' + (prefs.aiMode === 'keys' ? (getActiveKey() ? ' green' : ' red') : '');
+                document.getElementById('dotModeOffline').className = 'dot-sm' + (prefs.aiMode === 'offline' ? ' red' : '');
+
+                document.getElementById('panelFree').classList.toggle('hidden', prefs.aiMode !== 'free');
+                document.getElementById('panelKeysAdd').classList.toggle('hidden', prefs.aiMode !== 'keys');
+                document.getElementById('panelKeysList').classList.toggle('hidden', prefs.aiMode !== 'keys');
+
+                document.getElementById('segPollinations').classList.toggle('active', prefs.freeEngine === 'pollinations');
+                document.getElementById('segPuter').classList.toggle('active', prefs.freeEngine === 'puter');
+                document.getElementById('subPollinations').classList.toggle('hidden', prefs.freeEngine !== 'pollinations');
+                document.getElementById('subPuter').classList.toggle('hidden', prefs.freeEngine !== 'puter');
+
+                const authStatus = document.getElementById('puterAuthStatus');
+                const btnPuterLogin = document.getElementById('btnPuterLogin');
+                const btnPuterLogout = document.getElementById('btnPuterLogout');
+                if (puterUser) {
+                    authStatus.textContent = 'Sessão ativa: @' + (puterUser.username || 'utilizador');
+                    authStatus.style.color = '#6ee7b7';
+                    btnPuterLogin.classList.add('hidden');
+                    btnPuterLogout.classList.remove('hidden');
+                    puterInlineMsg.classList.add('hidden');
+                } else {
+                    authStatus.textContent = 'Sessão não iniciada';
+                    authStatus.style.color = '#fde68a';
+                    btnPuterLogin.classList.remove('hidden');
+                    btnPuterLogout.classList.add('hidden');
+                }
+
+                document.getElementById('puterModelSelect').value = prefs.puterModel;
+                document.getElementById('prefName').value = prefs.name;
+                document.getElementById('prefContinuous').checked = prefs.continuousMode;
+                document.getElementById('prefTts').checked = prefs.ttsEnabled;
+                document.getElementById('prefVoiceEngine').value = prefs.voiceEngine;
+                document.getElementById('prefPuterVoice').value = prefs.puterVoicePreset;
+                document.getElementById('prefElevenKey').value = prefs.elevenKey || '';
+                document.getElementById('prefElevenVoice').value = prefs.elevenVoiceId || '21m00Tcm4TlvDq8ikWAM';
+                document.getElementById('prefRate').value = prefs.voiceRate;
+                document.getElementById('prefRateVal').textContent = prefs.voiceRate.toFixed(2) + 'x';
+                document.querySelectorAll('.theme-btn').forEach(b => b.classList.toggle('active', b.dataset.theme === prefs.theme));
+
+                document.getElementById('voicePanelSystem').classList.toggle('hidden', prefs.voiceEngine !== 'system');
+                document.getElementById('voicePanelPuter').classList.toggle('hidden', prefs.voiceEngine !== 'puter');
+                document.getElementById('voicePanelEleven').classList.toggle('hidden', prefs.voiceEngine !== 'elevenlabs');
+                document.getElementById('btnVoicePuterLogin').classList.toggle('hidden', !(prefs.voiceEngine === 'puter' && !puterUser));
+
+                if (appState === 'idle') setAppState('idle');
+            }
+
+            btnRetryAI.addEventListener('click', function () {
+                btnRetryAI.classList.add('hidden');
+                if (lastFailedPrompt) handleUserMessage(lastFailedPrompt, true);
+            });
+            btnQuickChat.addEventListener('click', function () {
+                openSettings('conversas');
+                setTimeout(() => document.getElementById('chatInput').focus(), 120);
+            });
+            btnRecordAudio.addEventListener('click', function () {
+                unlockMobileAudio();
+                if (isRecordingAudio) {
+                    stopAudioRecording(false);
+                } else {
+                    stopSpeaking();
+                    abortActiveRecognition();
+                    startMediaRecorderSession();
+                }
+            });
+
+            /* ========================================================================
+             * 4. PUTER.JS AUTH
+             * ======================================================================== */
+            function checkPuterAuthAsync() {
+                if (typeof window.puter !== 'undefined' && window.puter.auth) {
+                    try {
+                        if (window.puter.auth.isSignedIn()) {
+                            window.puter.auth.getUser().then(u => { puterUser = u || { username: 'utilizador' }; syncUI(); }).catch(() => { puterUser = null; syncUI(); });
+                        } else { puterUser = null; syncUI(); }
+                    } catch (e) {}
+                }
+            }
+
+            function handlePuterLoginClick() {
+                if (typeof window.puter === 'undefined' || !window.puter.auth) {
+                    const msg = 'A carregar serviço Puter, tenta novamente em 2 segundos...';
+                    puterInlineMsg.textContent = msg;
+                    puterInlineMsg.classList.remove('hidden');
+                    showToast(msg);
+                    return;
+                }
+                try {
+                    const signPromise = window.puter.auth.signIn();
+                    if (signPromise && typeof signPromise.then === 'function') {
+                        signPromise.then(() => { checkPuterAuthAsync(); showToast('Sessão Puter iniciada!'); }).catch(() => {
+                            puterInlineMsg.textContent = 'Pop-up bloqueado no PWA iOS. Abre no Safari ou usa o modo Auto Free.';
+                            puterInlineMsg.classList.remove('hidden');
+                        });
+                    }
+                } catch (err) {
+                    puterInlineMsg.textContent = 'Pop-up bloqueado pelo navegador.';
+                    puterInlineMsg.classList.remove('hidden');
+                }
+            }
+
+            document.getElementById('btnPuterLogin').addEventListener('click', handlePuterLoginClick);
+            document.getElementById('btnVoicePuterLogin').addEventListener('click', handlePuterLoginClick);
+            btnMainPuterLogin.addEventListener('click', handlePuterLoginClick);
+            document.getElementById('btnPuterLogout').addEventListener('click', function () {
+                if (typeof window.puter !== 'undefined' && window.puter.auth) {
+                    try { window.puter.auth.signOut(); } catch (e) {}
+                }
+                puterUser = null;
+                syncUI();
+                showToast('Sessão Puter terminada.');
+            });
+
+            /* ========================================================================
+             * 5. ESFERA 3D DE PARTÍCULAS
+             * ======================================================================== */
+            const canvas = document.getElementById('sphereCanvas');
+            const ctx = canvas.getContext('2d');
+            const PARTICLE_COUNT = 1900;
+            const particles = [];
+            let width = window.innerWidth, height = window.innerHeight;
+            let dpr = Math.min(window.devicePixelRatio || 1, 2);
+            let baseRadius = Math.min(width, height) * 0.25;
+            let rotY = 0, rotX = 0.14, time = 0, audioLevel = 0, smoothAudio = 0, speechBoost = 0;
+            let currentColor = [...THEMES.cyan.primary], currentSecColor = [...THEMES.cyan.secondary];
+
+            function initParticles() {
+                particles.length = 0;
+                const phi = Math.PI * (3 - Math.sqrt(5));
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    const y = 1 - (i / (PARTICLE_COUNT - 1)) * 2;
+                    const rAtY = Math.sqrt(1 - y * y);
+                    const theta = phi * i;
+                    const isCore = i % 9 === 0;
+                    particles.push({
+                        nx: Math.cos(theta) * rAtY, ny: y, nz: Math.sin(theta) * rAtY,
+                        shellScale: isCore ? (0.45 + Math.random() * 0.35) : (0.95 + Math.random() * 0.09),
+                        isCore, size: isCore ? (0.9 + Math.random() * 1.0) : (0.85 + Math.random() * 1.35),
+                        phase: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+
+            function resizeCanvas() {
+                width = window.innerWidth; height = window.innerHeight;
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = width * dpr; canvas.height = height * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                baseRadius = Math.min(width, height) * (width < 640 ? 0.30 : 0.23);
+            }
+
+            function lerp(a, b, t) { return a + (b - a) * t; }
+
+            function animateSphere() {
+                requestAnimationFrame(animateSphere);
+                time += 0.016;
+
+                if (appState === 'listening') {
+                    speechBoost = Math.max(0, speechBoost - 0.035);
+                    audioLevel = Math.min(1, 0.28 + Math.sin(time * 6.5) * 0.14 + Math.cos(time * 11) * 0.08 + speechBoost * 0.58);
+                } else if (appState === 'speaking') {
+                    audioLevel = Math.max(0.12, Math.min(1, Math.sin(time * 11.5) * 0.35 + Math.sin(time * 18) * 0.25 + Math.cos(time * 6.5) * 0.2 + 0.45));
+                } else { speechBoost = 0; audioLevel = 0; }
+                smoothAudio = lerp(smoothAudio, audioLevel, 0.18);
+
+                const theme = THEMES[prefs.theme] || THEMES.cyan;
+                let targetP = theme.primary, targetS = theme.secondary;
+                if (appState === 'listening') { targetP = STATE_COLORS.listening.primary; targetS = STATE_COLORS.listening.secondary; }
+                else if (appState === 'thinking') { targetP = STATE_COLORS.thinking.primary; targetS = STATE_COLORS.thinking.secondary; }
+
+                for (let c = 0; c < 3; c++) {
+                    currentColor[c] = lerp(currentColor[c], targetP[c], 0.06);
+                    currentSecColor[c] = lerp(currentSecColor[c], targetS[c], 0.06);
+                }
+
+                let speedY = 0.0032, speedX = 0.0008;
+                if (appState === 'listening') speedY = 0.006 + smoothAudio * 0.015;
+                else if (appState === 'thinking') { speedY = 0.035; speedX = 0.013; }
+                else if (appState === 'speaking') speedY = 0.008 + smoothAudio * 0.008;
+                rotY += speedY; rotX += speedX;
+
+                const cosY = Math.cos(rotY), sinY = Math.sin(rotY), cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+                const cx = width * 0.5, cy = height * 0.44, fov = 540;
+
+                ctx.clearRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'lighter';
+
+                const haloR = baseRadius * (1.28 + smoothAudio * 0.36 + Math.sin(time * 2) * 0.04);
+                const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, haloR);
+                const r0 = Math.round(currentColor[0]), g0 = Math.round(currentColor[1]), b0 = Math.round(currentColor[2]);
+                grad.addColorStop(0, 'rgba(' + r0 + ',' + g0 + ',' + b0 + ',' + (0.15 + smoothAudio * 0.12) + ')');
+                grad.addColorStop(0.5, 'rgba(' + r0 + ',' + g0 + ',' + b0 + ',0.04)');
+                grad.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath(); ctx.arc(cx, cy, haloR, 0, Math.PI * 2); ctx.fill();
+
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    const p = particles[i];
+                    let scale = p.shellScale;
+                    if (appState === 'idle') scale += Math.sin(time * 1.4 + p.ny * 2.5) * 0.035;
+                    else if (appState === 'listening') scale += smoothAudio * 0.38 * (p.isCore ? 0.6 : 1) + Math.sin(time * 7 + p.phase) * 0.05;
+                    else if (appState === 'thinking') scale = p.shellScale * 0.85 + Math.sin(time * 6.5 - Math.abs(p.ny) * 5) * 0.11;
+                    else if (appState === 'speaking') scale += Math.sin(p.nx * 4.5 + time * 8.5) * Math.cos(p.ny * 4.5 - time * 7) * (0.14 + smoothAudio * 0.22) + smoothAudio * 0.08;
+
+                    let x = p.nx * baseRadius * scale, y = p.ny * baseRadius * scale, z = p.nz * baseRadius * scale;
+                    if (appState === 'thinking') {
+                        const twist = p.ny * 1.3 * Math.sin(time * 3);
+                        const ct = Math.cos(twist), st = Math.sin(twist);
+                        const tx = x * ct - z * st; z = x * st + z * ct; x = tx;
+                    }
+                    const x1 = x * cosY - z * sinY, z1 = x * sinY + z * cosY;
+                    const y2 = y * cosX - z1 * sinX, z2 = y * sinX + z1 * cosX;
+                    const persp = fov / (fov + z2 + baseRadius * 1.1);
+                    const px = cx + x1 * persp, py = cy + y2 * persp;
+                    const depthNorm = (z2 + baseRadius) / (2 * baseRadius);
+                    const alpha = Math.max(0.08, Math.min(0.95, 0.14 + depthNorm * 0.78));
+                    const rad = Math.max(0.5, p.size * persp * (0.75 + depthNorm * 0.55));
+                    const mix = (p.ny + 1) * 0.5;
+                    const r = Math.round(lerp(currentColor[0], currentSecColor[0], mix));
+                    const g = Math.round(lerp(currentColor[1], currentSecColor[1], mix));
+                    const b = Math.round(lerp(currentColor[2], currentSecColor[2], mix));
+                    ctx.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+                    ctx.beginPath(); ctx.arc(px, py, rad, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+
+            /* ========================================================================
+             * 6. VOZ (TTS)
+             * ======================================================================== */
+            let availableVoices = [], speechQueueId = 0;
+            const sharedAudio = new Audio(); sharedAudio.setAttribute('playsinline', '');
+            let activeAudioUrl = null;
+            const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+            const PUTER_VOICE_OPTS = {
+                nova: { provider: 'openai', model: 'tts-1', voice: 'nova' },
+                shimmer: { provider: 'openai', model: 'tts-1', voice: 'shimmer' },
+                onyx: { provider: 'openai', model: 'tts-1', voice: 'onyx' },
+                ines: { language: 'pt-PT', voice: 'Ines', engine: 'neural' },
+                elevenlabs: { provider: 'elevenlabs', model: 'eleven_multilingual_v2' }
+            };
+
+            function unlockMobileAudio() {
+                if (audioUnlocked) return;
+                audioUnlocked = true;
+                try {
+                    sharedAudio.src = SILENT_WAV; sharedAudio.volume = 0.01;
+                    const p = sharedAudio.play();
+                    if (p && p.then) p.then(() => { sharedAudio.pause(); sharedAudio.currentTime = 0; sharedAudio.volume = 1; }).catch(() => { sharedAudio.volume = 1; });
+                } catch (e) {}
+                try {
+                    if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(''); u.volume = 0; window.speechSynthesis.speak(u); }
+                } catch (e) {}
+            }
+
+            function scoreSystemVoice(v) {
+                const lang = (v.lang || '').toLowerCase(), name = (v.name || '').toLowerCase();
+                let score = 0;
+                if (lang === 'pt-pt') score += 120; else if (lang.startsWith('pt-pt')) score += 100; else if (lang.startsWith('pt-br')) score += 60; else if (lang.startsWith('pt')) score += 45;
+                if (/premium|enhanced|melhorada|siri/i.test(name)) score += 90;
+                if (/neural|natural/i.test(name)) score += 80;
+                if (/google|microsoft/i.test(name)) score += 50;
+                if (/joana|catarina|duarte|raquel/i.test(name)) score += 35;
+                if (/compact/i.test(name)) score -= 40;
+                return score;
+            }
+
+            function loadVoices() {
+                if (!window.speechSynthesis) return;
+                const list = window.speechSynthesis.getVoices();
+                if (!list || !list.length) return;
+                availableVoices = list;
+                const sel = document.getElementById('prefVoice');
+                sel.innerHTML = '<option value="">Automática (Prioridade Melhorada/Neural pt-PT)</option>';
+                [...list].sort((a, b) => scoreSystemVoice(b) - scoreSystemVoice(a) || a.name.localeCompare(b.name)).forEach(v => {
+                    const opt = document.createElement('option');
+                    opt.value = v.voiceURI; opt.textContent = v.name + ' (' + v.lang + ')';
+                    if (v.voiceURI === prefs.voiceURI) opt.selected = true;
+                    sel.appendChild(opt);
+                });
+            }
+
+            function getBestVoice() {
+                if (!availableVoices.length && window.speechSynthesis) availableVoices = window.speechSynthesis.getVoices();
+                if (!availableVoices.length) return null;
+                if (prefs.voiceURI) { const m = availableVoices.find(v => v.voiceURI === prefs.voiceURI); if (m) return m; }
+                return [...availableVoices].sort((a, b) => scoreSystemVoice(b) - scoreSystemVoice(a))[0] || null;
+            }
+
+            if (window.speechSynthesis) { loadVoices(); window.speechSynthesis.onvoiceschanged = loadVoices; }
+
+            function splitChunks(text) {
+                const clean = text.replace(/[*_`#•\-]/g, ' ').replace(/\s+/g, ' ').trim();
+                if (!clean) return [];
+                if (clean.length <= 260) return [clean];
+                const sentences = clean.match(/[^.!?]+[.!?]*/g) || [clean];
+                const chunks = []; let buf = '';
+                for (const s of sentences) {
+                    if ((buf + ' ' + s).trim().length <= 240) buf = (buf + ' ' + s).trim();
+                    else { if (buf) chunks.push(buf); buf = s.trim(); }
+                }
+                if (buf) chunks.push(buf);
+                return chunks;
+            }
+
+            function stopSpeaking() {
+                speechQueueId++;
+                clearTimeout(autoRestartTimer);
+                if (window.speechSynthesis) window.speechSynthesis.cancel();
+                try { sharedAudio.pause(); sharedAudio.onended = null; sharedAudio.onerror = null; sharedAudio.onplay = null; } catch (e) {}
+                if (activeAudioUrl) { URL.revokeObjectURL(activeAudioUrl); activeAudioUrl = null; }
+                if (appState === 'speaking') setAppState(inContinuousSession ? 'waiting' : 'idle');
+            }
+
+            function speakWithSystem(text, myId, onComplete) {
+                if (!window.speechSynthesis) { if (onComplete) onComplete(); return; }
+                const chunks = splitChunks(text);
+                if (!chunks.length) { if (onComplete) onComplete(); return; }
+                const voice = getBestVoice();
+                let idx = 0;
+                function next() {
+                    if (myId !== speechQueueId) return;
+                    if (idx >= chunks.length) { if (onComplete) onComplete(); return; }
+                    const utt = new SpeechSynthesisUtterance(chunks[idx]);
+                    if (voice) { utt.voice = voice; utt.lang = voice.lang; } else utt.lang = 'pt-PT';
+                    utt.rate = prefs.voiceRate;
+                    utt.onstart = () => { if (myId === speechQueueId) setAppState('speaking'); };
+                    utt.onend = () => { idx++; next(); };
+                    utt.onerror = () => { if (myId === speechQueueId && onComplete) onComplete(); };
+                    window.speechSynthesis.speak(utt);
+                }
+                next();
+            }
+
+            function playAudioSrc(src, myId, onComplete, onFail) {
+                if (myId !== speechQueueId) return;
+                sharedAudio.onplay = () => { sharedAudio.playbackRate = prefs.voiceRate || 1.0; if (myId === speechQueueId) setAppState('speaking'); };
+                sharedAudio.onended = () => { if (activeAudioUrl) { URL.revokeObjectURL(activeAudioUrl); activeAudioUrl = null; } if (myId === speechQueueId && onComplete) onComplete(); };
+                sharedAudio.onerror = () => { if (activeAudioUrl) { URL.revokeObjectURL(activeAudioUrl); activeAudioUrl = null; } if (myId === speechQueueId && onFail) onFail(); };
+                sharedAudio.src = src; sharedAudio.playbackRate = prefs.voiceRate || 1.0; sharedAudio.volume = 1;
+                const p = sharedAudio.play();
+                if (p && p.catch) p.catch(() => { if (myId === speechQueueId && onFail) onFail(); });
+            }
+
+            async function speakText(text, force, onDone) {
+                const finish = () => {
+                    if (onDone) { onDone(); return; }
+                    // Sair de 'speaking'/'thinking' antes de reagendar, senão o microfone nunca reabre
+                    setAppState(inContinuousSession ? 'waiting' : 'idle');
+                    if (inContinuousSession && prefs.continuousMode) scheduleContinuousListen(750);
+                };
+                if (!prefs.ttsEnabled && !force) { finish(); return; }
+                stopSpeaking();
+                const myId = speechQueueId;
+                const cleanText = text.replace(/[*_`#]/g, ' ').replace(/\s+/g, ' ').trim();
+                if (!cleanText) { finish(); return; }
+
+                if (prefs.voiceEngine === 'puter' && typeof window.puter !== 'undefined' && window.puter.ai && puterUser) {
+                    try {
+                        const audioObj = await window.puter.ai.txt2speech(cleanText, PUTER_VOICE_OPTS[prefs.puterVoicePreset] || PUTER_VOICE_OPTS.nova);
+                        if (myId !== speechQueueId) return;
+                        if (audioObj && audioObj.src) { playAudioSrc(audioObj.src, myId, finish, () => speakWithSystem(cleanText, myId, finish)); return; }
+                    } catch (e) {}
+                }
+
+                if (prefs.voiceEngine === 'elevenlabs' && (prefs.elevenKey || '').trim()) {
+                    try {
+                        const res = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(prefs.elevenVoiceId || '21m00Tcm4TlvDq8ikWAM'), {
+                            method: 'POST',
+                            headers: { 'Accept': 'audio/mpeg', 'Content-Type': 'application/json', 'xi-api-key': prefs.elevenKey.trim() },
+                            body: JSON.stringify({ text: cleanText, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.5, similarity_boost: 0.75 } })
+                        });
+                        if (myId !== speechQueueId) return;
+                        if (res.ok) {
+                            const blob = await res.blob();
+                            activeAudioUrl = URL.createObjectURL(blob);
+                            playAudioSrc(activeAudioUrl, myId, finish, () => speakWithSystem(cleanText, myId, finish));
+                            return;
+                        }
+                    } catch (e) {}
+                }
+                speakWithSystem(cleanText, myId, finish);
+            }
+
+            /* ========================================================================
+             * 7. RECONHECIMENTO DE VOZ
+             * ======================================================================== */
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            let recognition = null, isListening = false, finalTranscript = '', latestInterim = '', lastTapTime = 0, listenSessionSeq = 0;
+            let speechCommitTimer = null, startWatchdogTimer = null;
+
+            // Fallback MediaRecorder (gravação de áudio quando SpeechRecognition não está disponível ou falha)
+            let mediaRecorder = null, mediaStream = null, audioChunks = [], isRecordingAudio = false, audioRecordSeq = 0;
+
+            function supportsMediaRecorder() {
+                return Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof window.MediaRecorder !== 'undefined');
+            }
+
+            function stopAudioRecording(discard) {
+                audioRecordSeq++;
+                isRecordingAudio = false;
+                if (btnRecordAudio) {
+                    btnRecordAudio.textContent = 'Gravar Áudio';
+                    btnRecordAudio.classList.remove('red');
+                }
+                if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                    try { mediaRecorder.stop(); } catch (e) {}
+                }
+                if (discard) {
+                    audioChunks = [];
+                    if (mediaStream) {
+                        mediaStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+                        mediaStream = null;
+                    }
+                }
+            }
+
+            async function transcribeAudioBlob(blob) {
+                // Tenta Groq Whisper se existir chave Groq guardada
+                const groqKeyObj = apiKeys.find(k => (k.endpoint || '').includes('groq.com') && k.key);
+                if (groqKeyObj) {
+                    try {
+                        const fd = new FormData();
+                        const ext = (blob.type || '').includes('ogg') ? 'ogg' : ((blob.type || '').includes('mp4') ? 'mp4' : 'webm');
+                        fd.append('file', blob, 'gravacao.' + ext);
+                        fd.append('model', 'whisper-large-v3-turbo');
+                        fd.append('language', 'pt');
+                        const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+                            method: 'POST',
+                            headers: { 'Authorization': 'Bearer ' + groqKeyObj.key.trim() },
+                            body: fd
+                        });
+                        if (res.ok) {
+                            const data = await res.json();
+                            if (data && data.text && data.text.trim()) return data.text.trim();
+                        }
+                    } catch (e) {}
+                }
+                return '';
+            }
+
+            async function startMediaRecorderSession() {
+                if (!supportsMediaRecorder()) {
+                    showToast('Gravação de áudio não suportada. Usa Escrever.');
+                    openSettings('conversas');
+                    return;
+                }
+                const mySeq = ++audioRecordSeq;
+                audioChunks = [];
+                try {
+                    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    if (mySeq !== audioRecordSeq) {
+                        mediaStream.getTracks().forEach(t => t.stop());
+                        mediaStream = null;
+                        return;
+                    }
+                    const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+                    const chosenMime = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+                    mediaRecorder = chosenMime ? new MediaRecorder(mediaStream, { mimeType: chosenMime }) : new MediaRecorder(mediaStream);
+
+                    mediaRecorder.ondataavailable = (ev) => {
+                        if (ev.data && ev.data.size > 0) audioChunks.push(ev.data);
+                    };
+
+                    mediaRecorder.onstop = async () => {
+                        const streamRef = mediaStream;
+                        mediaStream = null;
+                        if (streamRef) streamRef.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+
+                        const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+                        audioChunks = [];
+                        if (mySeq !== audioRecordSeq) return;
+                        if (!blob.size) {
+                            setAppState(inContinuousSession ? 'waiting' : 'idle');
+                            return;
+                        }
+
+                        setAppState('thinking');
+                        setSubtitle('A transcrever gravação...', false);
+                        const transcript = await transcribeAudioBlob(blob);
+                        if (mySeq !== audioRecordSeq) return;
+
+                        if (transcript) {
+                            if (isEndCommand(transcript)) endContinuousSession(true);
+                            else handleUserMessage(transcript);
+                            return;
+                        }
+
+                        // Guarda gravação local no Caderno de Ideias se não houver transcrição automática
+                        const reader = new FileReader();
+                        reader.onloadend = () => {
+                            const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+                            const stamp = new Date().toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+                            notes.unshift({
+                                id: 'note_' + Date.now(),
+                                title: 'Gravação de Voz (' + Math.max(1, Math.round(blob.size / 1024)) + ' KB)',
+                                category: 'Gravação',
+                                body: 'Áudio gravado localmente (sem transcrição automática disponível — adiciona uma chave Groq para Whisper ou escreve o resumo aqui).',
+                                audioDataUrl: dataUrl,
+                                createdAt: stamp
+                            });
+                            saveNotes();
+                            setSubtitle('Gravação guardada no Caderno de Ideias.', false);
+                            showToast('Áudio guardado em Ideias');
+                            setAppState(inContinuousSession ? 'waiting' : 'idle');
+                        };
+                        reader.readAsDataURL(blob);
+                    };
+
+                    isRecordingAudio = true;
+                    speechBoost = 0.6;
+                    mediaRecorder.start();
+                    if (btnRecordAudio) {
+                        btnRecordAudio.textContent = 'Parar Gravação';
+                        btnRecordAudio.classList.add('red');
+                    }
+                    setAppState('listening');
+                    setSubtitle('A gravar áudio... toca na esfera ou em Parar Gravação.', false);
+                } catch (err) {
+                    isRecordingAudio = false;
+                    const errName = (err && err.name) ? err.name : 'Erro';
+                    setSubtitle('Sem acesso ao microfone (' + errName + ').', false);
+                    showToast('Mic: ' + errName);
+                    setAppState(inContinuousSession ? 'waiting' : 'idle');
+                }
+            }
+
+            function clearListenTimers() { clearTimeout(speechCommitTimer); clearTimeout(startWatchdogTimer); clearTimeout(autoRestartTimer); }
+
+            function abortActiveRecognition() {
+                listenSessionSeq++; clearListenTimers(); isListening = false;
+                if (recognition) {
+                    const oldRec = recognition; recognition = null;
+                    oldRec.onstart = oldRec.onresult = oldRec.onerror = oldRec.onend = null;
+                    try { oldRec.abort(); } catch (e) {}
+                }
+                if (isRecordingAudio) {
+                    stopAudioRecording(true);
+                }
+            }
+
+            function isEndCommand(text) {
+                const norm = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+                return norm.includes('conversa terminada') || norm.includes('terminar conversa') || norm.includes('encerrar conversa') || norm.includes('fim de conversa');
+            }
+
+            function scheduleContinuousListen(delayMs) {
+                clearTimeout(autoRestartTimer);
+                if (!inContinuousSession || !prefs.continuousMode || !SpeechRecognition) return;
+                autoRestartTimer = setTimeout(() => {
+                    if (!inContinuousSession || isListening || appState === 'thinking' || appState === 'speaking') return;
+                    startListeningSession();
+                }, delayMs);
+            }
+
+            function endContinuousSession(byVoice) {
+                inContinuousSession = false; silentRetries = 0; abortActiveRecognition();
+                const conv = getActiveConv(), hasMsgs = conv.messages.length > 0;
+                if (hasMsgs) {
+                    conv.autoSaved = true;
+                    conv.updatedAt = new Date().toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+                    saveConvs();
+                }
+                showToast(hasMsgs ? 'Conversa guardada no histórico' : 'Conversa terminada');
+                const farewell = hasMsgs ? 'Conversa terminada e guardada. Até já.' : 'Conversa terminada. Até já.';
+                setSubtitle(farewell, false);
+                const finalizeIdle = () => { if (hasMsgs) createNewConversation(true); setAppState('idle'); };
+                if (byVoice || prefs.ttsEnabled) speakText(farewell, false, finalizeIdle); else finalizeIdle();
+            }
+
+            function startListeningSession() {
+                if (!SpeechRecognition) { startMediaRecorderSession(); return; }
+                abortActiveRecognition();
+                const mySeq = ++listenSessionSeq;
+                let turnSubmitted = false;
+                finalTranscript = ''; latestInterim = '';
+
+                const rec = new SpeechRecognition();
+                rec.lang = 'pt-PT'; rec.continuous = false; rec.interimResults = true;
+                recognition = rec;
+
+                function submitCapturedText(rawText) {
+                    if (turnSubmitted || mySeq !== listenSessionSeq) return;
+                    turnSubmitted = true; clearListenTimers(); isListening = false; silentRetries = 0;
+                    const textToSend = rawText.trim();
+                    if (!textToSend) return;
+                    if (isEndCommand(textToSend)) endContinuousSession(true);
+                    else handleUserMessage(textToSend);
+                }
+
+                rec.onstart = () => { if (mySeq !== listenSessionSeq) return; clearTimeout(startWatchdogTimer); isListening = true; speechBoost = 0.5; setAppState('listening'); };
+                rec.onresult = (event) => {
+                    if (mySeq !== listenSessionSeq || turnSubmitted) return;
+                    let fText = '', iText = '';
+                    for (let i = 0; i < event.results.length; i++) {
+                        const tr = event.results[i][0].transcript;
+                        if (event.results[i].isFinal) fText += tr + ' '; else iText += tr;
+                    }
+                    finalTranscript = fText.trim(); latestInterim = iText.trim(); speechBoost = 1.0;
+                    const live = (finalTranscript + (latestInterim ? ' ' + latestInterim : '')).trim();
+                    if (live) {
+                        setSubtitle(live, true);
+                        clearTimeout(speechCommitTimer);
+                        speechCommitTimer = setTimeout(() => {
+                            if (mySeq !== listenSessionSeq || turnSubmitted) return;
+                            const captured = (finalTranscript + (latestInterim ? ' ' + latestInterim : '')).trim();
+                            try { rec.stop(); } catch (e) {}
+                            if (captured) submitCapturedText(captured);
+                        }, 2200);
+                    }
+                };
+                rec.onerror = (event) => {
+                    if (mySeq !== listenSessionSeq || turnSubmitted) return;
+                    clearListenTimers(); isListening = false;
+                    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                        inContinuousSession = false; setAppState('idle');
+                        setSubtitle('Microfone bloqueado (not-allowed). Verifica as permissões do navegador.', false);
+                        showToast('Mic bloqueado: ' + event.error);
+                    } else if (event.error === 'no-speech') {
+                        if (inContinuousSession && prefs.continuousMode && silentRetries < 8) { silentRetries++; scheduleContinuousListen(500); }
+                        else { setAppState(inContinuousSession ? 'waiting' : 'idle'); setSubtitle('Não detetei voz. Toca na esfera para falar.', false); }
+                    } else if (event.error !== 'aborted') {
+                        setSubtitle('Erro de microfone: ' + event.error, false);
+                        showToast('Mic: ' + event.error);
+                        setAppState(inContinuousSession ? 'waiting' : 'idle');
+                    }
+                };
+                rec.onend = () => {
+                    if (mySeq !== listenSessionSeq) return;
+                    clearListenTimers(); isListening = false;
+                    if (turnSubmitted) return;
+                    const textToSend = (finalTranscript + (latestInterim ? ' ' + latestInterim : '')).trim();
+                    if (textToSend) { submitCapturedText(textToSend); return; }
+                    if (inContinuousSession && prefs.continuousMode && appState === 'listening') {
+                        if (silentRetries < 8) { silentRetries++; scheduleContinuousListen(500); } else setAppState('waiting');
+                    } else if (appState === 'listening') setAppState('idle');
+                };
+
+                startWatchdogTimer = setTimeout(() => {
+                    if (mySeq === listenSessionSeq && !isListening && !turnSubmitted) {
+                        abortActiveRecognition();
+                        setAppState(inContinuousSession ? 'waiting' : 'idle');
+                        setSubtitle('O microfone não iniciou a tempo. Toca na esfera para tentar de novo.', false);
+                        showToast('Timeout ao iniciar microfone');
+                    }
+                }, 6000);
+
+                try {
+                    rec.start();
+                } catch (e) {
+                    abortActiveRecognition();
+                    setAppState(inContinuousSession ? 'waiting' : 'idle');
+                    const errName = (e && e.name) ? e.name : 'Erro';
+                    setSubtitle('Falha ao iniciar microfone (' + errName + ').', false);
+                    showToast('Mic start: ' + errName);
+                }
+            }
+
+            btnEndSession.addEventListener('click', () => endContinuousSession(false));
+
+            document.getElementById('sphereHitArea').addEventListener('click', function () {
+                const now = Date.now();
+                if (now - lastTapTime < 450) return;
+                lastTapTime = now;
+                unlockMobileAudio();
+
+                if (appState === 'thinking') {
+                    if (activeAbortController) { try { activeAbortController.abort(); } catch (e) {} activeAbortController = null; }
+                    setAppState(inContinuousSession ? 'waiting' : 'idle');
+                    setSubtitle('Pedido cancelado.', false);
+                    showToast('Cancelado');
+                    return;
+                }
+                if (appState === 'speaking') {
+                    stopSpeaking();
+                    if (inContinuousSession && prefs.continuousMode && SpeechRecognition) { silentRetries = 0; startListeningSession(); }
+                    return;
+                }
+                if (isRecordingAudio) {
+                    stopAudioRecording(false);
+                    return;
+                }
+                if (isListening) {
+                    const pending = (finalTranscript + (latestInterim ? ' ' + latestInterim : '')).trim();
+                    abortActiveRecognition();
+                    if (pending) { if (isEndCommand(pending)) endContinuousSession(true); else handleUserMessage(pending); }
+                    else setAppState(inContinuousSession ? 'waiting' : 'idle');
+                    return;
+                }
+                stopSpeaking();
+                if (prefs.continuousMode) inContinuousSession = true;
+                silentRetries = 0;
+                if (!SpeechRecognition) {
+                    startMediaRecorderSession();
+                } else {
+                    startListeningSession();
+                }
+            });
+
+            /* ========================================================================
+             * 8. MOTOR DE IA (CADEIA GRATUITA MULTI-FONTE + FALLBACK LOCAL INTELIGENTE)
+             * ======================================================================== */
+            async function fetchWithTimeout(url, options, timeoutMs) {
+                const controller = new AbortController();
+                activeAbortController = controller;
+                const timer = setTimeout(() => controller.abort(), timeoutMs || 12000);
+                try { return await fetch(url, Object.assign({}, options, { signal: controller.signal })); }
+                finally { clearTimeout(timer); if (activeAbortController === controller) activeAbortController = null; }
+            }
+
+            function buildSmartLocalFallback(promptText) {
+                const clean = promptText.trim();
+                const lower = clean.toLowerCase();
+                if (lower.includes('hora') || lower.includes('horas')) {
+                    return 'Agora são ' + new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) + '. Os serviços gratuitos externos estão temporariamente indisponíveis, mas continuo a responder localmente.';
+                }
+                if (lower.includes('data') || lower.includes('dia')) {
+                    return 'Hoje é ' + new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.';
+                }
+                return 'Os endpoints gratuitos externos (Pollinations/Hugging Face) não responderam agora. A tua mensagem («' + clean.slice(0, 90) + '») ficou registada na conversa; podes tentar Repetir ou configurar uma chave gratuita do Groq/Gemini em IA / API.';
+            }
+
+            async function callActiveAI(messages, systemPrompt, expectJson) {
+                if (prefs.aiMode === 'free') {
+                    if (prefs.freeEngine === 'pollinations') {
+                        const formattedMsgs = [
+                            { role: 'system', content: systemPrompt },
+                            ...messages.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }))
+                        ];
+
+                        // 1. Pollinations OpenAI endpoint
+                        try {
+                            const res = await fetchWithTimeout('https://text.pollinations.ai/openai', {
+                                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ model: 'openai', messages: formattedMsgs })
+                            }, 11000);
+                            if (res.ok) {
+                                const data = await res.json();
+                                const txt = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+                                if (txt) return { text: txt.trim(), provider: 'Pollinations' };
+                            }
+                        } catch (e) { if (e.name === 'AbortError' && appState !== 'thinking') return { error: 'CANCELLED' }; }
+
+                        // 2. Pollinations direto com histórico recente
+                        try {
+                            const res2 = await fetchWithTimeout('https://text.pollinations.ai/', {
+                                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ messages: formattedMsgs.slice(-8) })
+                            }, 11000);
+                            if (res2.ok) {
+                                const txt2 = await res2.text();
+                                if (txt2 && !txt2.trim().startsWith('<!DOCTYPE')) return { text: txt2.trim(), provider: 'Pollinations' };
+                            }
+                        } catch (e) { if (e.name === 'AbortError' && appState !== 'thinking') return { error: 'CANCELLED' }; }
+
+                        // 3. Hugging Face Router público (Qwen/Llama sem chave, quando disponível)
+                        const hfModels = [
+                            'https://router.huggingface.co/hf-inference/models/Qwen/Qwen2.5-7B-Instruct',
+                            'https://router.huggingface.co/hf-inference/models/mistralai/Mistral-7B-Instruct-v0.3'
+                        ];
+                        for (const hfUrl of hfModels) {
+                            try {
+                                const promptJoined = formattedMsgs.slice(-6).map(m => m.role.toUpperCase() + ': ' + m.content).join('\n');
+                                const resHf = await fetchWithTimeout(hfUrl, {
+                                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ inputs: promptJoined, parameters: { max_new_tokens: 220, return_full_text: false } })
+                                }, 10000);
+                                if (resHf.ok) {
+                                    const hfData = await resHf.json();
+                                    const hfText = Array.isArray(hfData) ? (hfData[0] && hfData[0].generated_text) : hfData.generated_text;
+                                    if (hfText && String(hfText).trim()) return { text: String(hfText).trim(), provider: 'HuggingFace' };
+                                }
+                            } catch (e) { if (e.name === 'AbortError' && appState !== 'thinking') return { error: 'CANCELLED' }; }
+                        }
+
+                        // 4. Fallback local garantido (nunca deixa o utilizador sem resposta)
+                        if (!expectJson) {
+                            const lastUser = messages[messages.length - 1] ? messages[messages.length - 1].text : '';
+                            return { text: buildSmartLocalFallback(lastUser), provider: 'Fallback Local', fallback: true };
+                        }
+                        return { error: 'FREE_PROVIDERS_DOWN' };
+                    }
+
+                    // Puter.js
+                    if (typeof window.puter === 'undefined' || !window.puter.ai) return { error: 'PUTER_NOT_LOADED' };
+                    if (!puterUser) return { error: 'PUTER_NEEDS_LOGIN' };
+                    try {
+                        const puterMsgs = [
+                            { role: 'system', content: systemPrompt },
+                            ...messages.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }))
+                        ];
+                        const resp = await window.puter.ai.chat(puterMsgs, { model: prefs.puterModel || 'gpt-4o-mini' });
+                        let txt = '';
+                        if (typeof resp === 'string') txt = resp;
+                        else if (resp && resp.message && resp.message.content) {
+                            txt = Array.isArray(resp.message.content) ? resp.message.content.map(c => c.text || '').join('') : resp.message.content;
+                        } else if (resp && resp.text) txt = resp.text;
+                        return txt ? { text: txt.trim(), provider: 'Puter' } : { error: 'EMPTY' };
+                    } catch (e) { return { error: 'PUTER_ERR' }; }
+                }
+
+                // Chaves API
+                const activeKey = getActiveKey();
+                if (!activeKey) return { error: 'NO_KEY' };
+                const provider = activeKey.provider;
+                const model = (activeKey.model || (provider === 'gemini' ? 'gemini-2.5-flash' : 'openai')).trim();
+                const key = (activeKey.key || '').trim();
+
+                try {
+                    if (provider === 'gemini') {
+                        const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+                        const payload = {
+                            contents: messages.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] })),
+                            systemInstruction: { parts: [{ text: systemPrompt }] }
+                        };
+                        if (expectJson) payload.generationConfig = { responseMimeType: 'application/json' };
+                        const res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }, 15000);
+                        if (!res.ok) return { error: 'HTTP_' + res.status };
+                        const data = await res.json();
+                        const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+                        return txt ? { text: txt.trim(), provider: 'Gemini' } : { error: 'EMPTY' };
+                    } else {
+                        const url = (activeKey.endpoint || 'https://api.openai.com/v1/chat/completions').trim();
+                        const headers = { 'Content-Type': 'application/json' };
+                        if (key) headers['Authorization'] = 'Bearer ' + key;
+                        if (url.includes('openrouter.ai')) { headers['HTTP-Referer'] = window.location.origin; headers['X-Title'] = prefs.name || 'AURA'; }
+                        const payload = {
+                            model,
+                            messages: [{ role: 'system', content: systemPrompt }, ...messages.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }))]
+                        };
+                        if (expectJson) payload.response_format = { type: 'json_object' };
+                        const res = await fetchWithTimeout(url, { method: 'POST', headers, body: JSON.stringify(payload) }, 15000);
+                        if (!res.ok) return { error: 'HTTP_' + res.status };
+                        const data = await res.json();
+                        const txt = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+                        return txt ? { text: txt.trim(), provider: activeKey.label || 'API' } : { error: 'EMPTY' };
+                    }
+                } catch (e) {
+                    if (e.name === 'AbortError') return { error: 'TIMEOUT' };
+                    return { error: 'NETWORK' };
+                }
+            }
+
+            function formatAIError(code) {
+                if (code === 'TIMEOUT') return 'Tempo esgotado (15s). Toca em Repetir.';
+                if (code === 'HTTP_401' || code === 'HTTP_403') return 'Chave API inválida ou sem permissão (' + code + ').';
+                if (code === 'HTTP_429') return 'Limite de pedidos atingido (' + code + ').';
+                if (code === 'PUTER_NEEDS_LOGIN') return 'Inicia sessão na conta Puter primeiro.';
+                if (code === 'NO_KEY') return 'Nenhuma chave API ativa nas configurações.';
+                if (code === 'NETWORK') return 'Erro de rede. Verifica a ligação.';
+                return 'Erro ao contactar a IA (' + (code || 'desconhecido') + ').';
+            }
+
+            async function handleUserMessage(text, isRetry) {
+                const trimmed = text.trim();
+                if (!trimmed) return;
+                unlockMobileAudio();
+
+                const st = getAIStatus();
+                if (st === 'needs_login') {
+                    setSubtitle('Toca em "Entrar na Conta Puter" ou muda para Auto Free nas Configurações.', false);
+                    return;
+                }
+
+                if (st === 'offline') {
+                    notes.unshift({
+                        id: 'note_' + Date.now(),
+                        title: trimmed.length > 42 ? trimmed.slice(0, 42) + '…' : trimmed,
+                        category: 'Gravação', body: trimmed,
+                        createdAt: new Date().toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+                    });
+                    saveNotes();
+                    setSubtitle('Ideia guardada no caderno.', false);
+                    showToast('Gravação guardada');
+                    speakText('Ideia guardada no caderno.');
+                    return;
+                }
+
+                const conv = getActiveConv();
+                const timeStr = new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+                if (!isRetry) {
+                    if (conv.messages.length === 0) conv.title = trimmed.length > 36 ? trimmed.slice(0, 36) + '…' : trimmed;
+                    conv.updatedAt = new Date().toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+                    conv.messages.push({ role: 'user', text: trimmed, time: timeStr });
+                    saveConvs();
+                }
+
+                lastFailedPrompt = trimmed;
+                btnRetryAI.classList.add('hidden');
+                btnQuickChat.classList.add('hidden');
+                setSubtitle(trimmed, true);
+                setAppState('thinking');
+
+                const sysPrompt = 'És ' + prefs.name + ', um assistente pessoal futurista de ideias, projetos e tarefas em Português de Portugal (pt-PT). Responde de forma natural, clara e concisa (2 a 4 frases, sem markdown nem asteriscos). Data e hora: ' + new Date().toLocaleString('pt-PT') + '.';
+                const result = await callActiveAI(conv.messages.slice(-12), sysPrompt, false);
+
+                if (result.error === 'CANCELLED') return;
+
+                if (!result.text) {
+                    const errMsg = formatAIError(result.error);
+                    setSubtitle(errMsg, false);
+                    showToast(errMsg);
+                    btnRetryAI.classList.remove('hidden');
+                    btnQuickChat.classList.remove('hidden');
+                    setAppState(inContinuousSession ? 'waiting' : 'idle');
+                    return;
+                }
+
+                lastProviderUsed = result.provider || '';
+                const reply = result.text;
+                conv.messages.push({ role: 'model', text: reply, time: new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) });
+                conv.updatedAt = new Date().toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+                saveConvs();
+
+                setSubtitle(reply, false);
+                if (result.fallback) {
+                    btnRetryAI.classList.remove('hidden');
+                    btnQuickChat.classList.remove('hidden');
+                }
+                speakText(reply);
+            }
+
+            /* ========================================================================
+             * 9. RENDERIZAÇÃO E BACKUPS
+             * ======================================================================== */
+            function escapeHTML(str) {
+                return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+            }
+
+            function renderKeys() {
+                const list = document.getElementById('keysList');
+                if (!apiKeys.length) { list.innerHTML = '<div class="empty-msg">Nenhuma chave guardada.</div>'; return; }
+                list.innerHTML = apiKeys.map(k => {
+                    const isAct = k.id === prefs.activeKeyId;
+                    const masked = k.key ? (k.key.length > 8 ? k.key.slice(0, 4) + '••••' + k.key.slice(-4) : '••••') : 'Sem chave';
+                    return '<div class="list-item ' + (isAct ? 'active' : '') + '" data-select-key="' + k.id + '">' +
+                        '<div style="min-width:0;"><div style="font-size:0.84rem; font-weight:600; display:flex; align-items:center; gap:7px;">' +
+                        '<span class="dot-sm ' + (isAct ? 'green' : '') + '"></span><span>' + escapeHTML(k.label) + '</span></div>' +
+                        '<div style="font-size:0.72rem; color:var(--muted);">' + escapeHTML(k.model) + ' • ' + masked + '</div></div>' +
+                        '<button type="button" class="btn btn-sm btn-danger" data-del-key="' + k.id + '">Apagar</button></div>';
+                }).join('');
+                list.querySelectorAll('[data-select-key]').forEach(el => el.addEventListener('click', () => { prefs.activeKeyId = el.dataset.selectKey; prefs.aiMode = 'keys'; savePrefs(); renderKeys(); showToast('Chave ativada'); }));
+                list.querySelectorAll('[data-del-key]').forEach(btn => btn.addEventListener('click', e => {
+                    e.stopPropagation();
+                    const id = btn.dataset.delKey;
+                    apiKeys = apiKeys.filter(k => k.id !== id);
+                    if (prefs.activeKeyId === id) prefs.activeKeyId = apiKeys[0] ? apiKeys[0].id : null;
+                    savePrefs(); saveKeys(); showToast('Chave apagada');
+                }));
+            }
+
+            function renderActiveChat() {
+                const box = document.getElementById('chatMessages');
+                const conv = getActiveConv();
+                if (!conv.messages.length) { box.innerHTML = '<div class="empty-msg">Conversa vazia. Toca na esfera ou escreve abaixo.</div>'; return; }
+                box.innerHTML = conv.messages.map(m => '<div class="msg-bubble ' + (m.role === 'user' ? 'msg-user' : 'msg-model') + '">' + escapeHTML(m.text) + '</div>').join('');
+                box.scrollTop = box.scrollHeight;
+            }
+
+            function renderConversations() {
+                const list = document.getElementById('convsList');
+                list.innerHTML = conversations.map(c =>
+                    '<div class="list-item ' + (c.id === activeConvId ? 'current' : '') + '" data-load-conv="' + c.id + '">' +
+                    '<div style="min-width:0;"><div style="font-size:0.83rem; font-weight:600;">' + escapeHTML(c.title) + '</div>' +
+                    '<div style="font-size:0.71rem; color:var(--muted);">' + c.updatedAt + ' • ' + c.messages.length + ' msgs</div></div>' +
+                    '<button type="button" class="btn btn-sm btn-danger" data-del-conv="' + c.id + '">Apagar</button></div>'
+                ).join('');
+                list.querySelectorAll('[data-load-conv]').forEach(el => el.addEventListener('click', () => {
+                    activeConvId = el.dataset.loadConv; renderConversations(); renderActiveChat();
+                    const last = getActiveConv().messages.slice(-1)[0];
+                    setSubtitle(last ? last.text : '', last ? last.role === 'user' : false);
+                }));
+                list.querySelectorAll('[data-del-conv]').forEach(btn => btn.addEventListener('click', e => {
+                    e.stopPropagation();
+                    const id = btn.dataset.delConv;
+                    conversations = conversations.filter(c => c.id !== id);
+                    if (!conversations.length) createNewConversation(false); else if (activeConvId === id) activeConvId = conversations[0].id;
+                    saveConvs(); showToast('Conversa apagada');
+                }));
+            }
+
+            function renderNotes() {
+                const list = document.getElementById('notesList');
+                const q = document.getElementById('noteSearch').value.trim().toLowerCase();
+                const filtered = notes.filter(n => (noteFilter === 'Todas' || n.category === noteFilter) && (!q || n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q)));
+                if (!filtered.length) { list.innerHTML = '<div class="empty-msg">Nenhuma nota encontrada.</div>'; return; }
+                list.innerHTML = filtered.map(n =>
+                    '<article class="note-card"><div class="row-between"><strong style="font-size:0.86rem;">' + escapeHTML(n.title) + '</strong>' +
+                    '<span class="badge badge-' + escapeHTML(n.category) + '">' + escapeHTML(n.category) + '</span></div>' +
+                    '<div style="font-size:0.8rem; color:#cbd5e1; line-height:1.45; white-space:pre-line;">' + escapeHTML(n.body) + '</div>' +
+                    (n.audioDataUrl ? '<audio controls preload="none" src="' + n.audioDataUrl + '" style="width:100%; height:34px; margin-top:4px;"></audio>' : '') +
+                    '<div class="row-between" style="padding-top:4px; border-top:1px solid rgba(255,255,255,0.06);">' +
+                    '<span style="font-size:0.69rem; color:var(--muted);">' + n.createdAt + '</span>' +
+                    '<button type="button" class="btn btn-sm btn-danger" data-del-note="' + n.id + '">Apagar</button></div></article>'
+                ).join('');
+                list.querySelectorAll('[data-del-note]').forEach(btn => btn.addEventListener('click', () => { notes = notes.filter(n => n.id !== btn.dataset.delNote); saveNotes(); showToast('Nota apagada'); }));
+            }
+
+            async function shareOrDownload(filename, content, mime) {
+                const blob = new Blob([content], { type: mime });
+                try {
+                    const file = new File([blob], filename, { type: mime });
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: filename }); return; }
+                } catch (e) { if (e.name === 'AbortError') return; }
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = url; a.download = filename;
+                document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+                showToast('Exportado: ' + filename);
+            }
+
+            function updateDiagnostics() {
+                document.getElementById('diagBox').innerHTML =
+                    'Reconhecimento de Voz: <strong>' + (SpeechRecognition ? 'Disponível (pt-PT)' : 'Não suportado') + '</strong><br>' +
+                    'Síntese de Voz (TTS): <strong>' + (window.speechSynthesis ? 'Disponível (' + availableVoices.length + ' vozes)' : 'Indisponível') + '</strong><br>' +
+                    'Gravação (MediaRecorder): <strong>' + (supportsMediaRecorder() ? 'Disponível' : 'Indisponível') + '</strong><br>' +
+                    'SDK Puter.js: <strong>' + (typeof window.puter !== 'undefined' ? 'Carregado' : 'A carregar / Offline') + '</strong>';
+            }
+
+            /* ========================================================================
+             * 10. EVENTOS
+             * ======================================================================== */
+            document.querySelectorAll('.mode-card').forEach(btn => btn.addEventListener('click', () => { prefs.aiMode = btn.dataset.mode; savePrefs(); }));
+            document.querySelectorAll('.seg-btn').forEach(btn => btn.addEventListener('click', () => { prefs.freeEngine = btn.dataset.engine; savePrefs(); if (prefs.freeEngine === 'puter') checkPuterAuthAsync(); }));
+            document.getElementById('puterModelSelect').addEventListener('change', e => { prefs.puterModel = e.target.value; savePrefs(); });
+
+            function applyPreset(id) {
+                const p = PRESETS[id]; if (!p) return;
+                document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('selected', b.dataset.preset === id));
+                document.getElementById('apiLabel').value = p.label;
+                document.getElementById('apiProvider').value = p.provider;
+                document.getElementById('apiModel').value = p.model;
+                document.getElementById('apiEndpoint').value = p.endpoint;
+                document.getElementById('apiEndpointWrap').classList.toggle('hidden', p.provider === 'gemini');
+            }
+
+            document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => applyPreset(b.dataset.preset)));
+            document.getElementById('apiProvider').addEventListener('change', e => document.getElementById('apiEndpointWrap').classList.toggle('hidden', e.target.value === 'gemini'));
+
+            document.getElementById('btnAddKey').addEventListener('click', function () {
+                const label = document.getElementById('apiLabel').value.trim() || 'Chave IA';
+                const provider = document.getElementById('apiProvider').value;
+                const endpoint = document.getElementById('apiEndpoint').value.trim();
+                const model = document.getElementById('apiModel').value.trim() || (provider === 'gemini' ? 'gemini-2.5-flash' : 'openai');
+                const key = document.getElementById('apiKeyInput').value.trim();
+                if (provider === 'gemini' && !key) { showToast('Introduz a chave API.'); return; }
+                if (provider === 'openai' && !endpoint) { showToast('Introduz o Endpoint URL.'); return; }
+                const item = { id: 'key_' + Date.now(), label, provider, endpoint, model, key };
+                apiKeys.unshift(item); prefs.activeKeyId = item.id; prefs.aiMode = 'keys';
+                document.getElementById('apiKeyInput').value = '';
+                savePrefs(); saveKeys(); showToast('Chave guardada e ativada');
+            });
+
+            document.getElementById('btnNewConv').addEventListener('click', () => { createNewConversation(true); setSubtitle(''); showToast('Nova conversa'); });
+            function sendChatText() { const inp = document.getElementById('chatInput'); const val = inp.value.trim(); if (val) { inp.value = ''; closeSettings(); handleUserMessage(val); } }
+            document.getElementById('btnSendChat').addEventListener('click', sendChatText);
+            document.getElementById('chatInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendChatText(); });
+
+            document.getElementById('btnExportJson').addEventListener('click', () => shareOrDownload('aura_backup_' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ version: 5, conversations, notes }, null, 2), 'application/json'));
+            document.getElementById('btnExportConvMd').addEventListener('click', () => {
+                const conv = getActiveConv(); if (!conv.messages.length) { showToast('Conversa vazia.'); return; }
+                shareOrDownload('conversa_' + Date.now() + '.md', '# ' + conv.title + '\n\n' + conv.messages.map(m => '**' + (m.role === 'user' ? 'Tu' : prefs.name) + '**: ' + m.text).join('\n\n'), 'text/markdown;charset=utf-8');
+            });
+            document.getElementById('btnImportJson').addEventListener('click', () => document.getElementById('importJsonInput').click());
+            document.getElementById('importJsonInput').addEventListener('change', e => {
+                const file = e.target.files[0]; if (!file) return;
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    try {
+                        const data = JSON.parse(ev.target.result);
+                        if (Array.isArray(data.conversations)) { const ids = new Set(conversations.map(c => c.id)); data.conversations.forEach(c => { if (c && c.id && !ids.has(c.id)) conversations.push(c); }); }
+                        if (Array.isArray(data.notes)) { const nIds = new Set(notes.map(n => n.id)); data.notes.forEach(n => { if (n && n.id && !nIds.has(n.id)) notes.push(n); }); }
+                        saveConvs(); saveNotes(); showToast('Backup carregado!');
+                    } catch (err) { showToast('JSON inválido.'); }
+                };
+                reader.readAsText(file); e.target.value = '';
+            });
+
+            document.getElementById('btnSynthesize').addEventListener('click', async () => {
+                const conv = getActiveConv(); if (!conv.messages.length) { showToast('Conversa vazia.'); return; }
+                if (getAIStatus() !== 'ready') { showToast('Ativa uma IA pronta.'); return; }
+                showToast('A sintetizar...');
+                const tr = conv.messages.slice(-14).map(m => (m.role === 'user' ? 'Utilizador' : prefs.name) + ': ' + m.text).join('\n');
+                const res = await callActiveAI([{ role: 'user', text: 'Resume e devolve APENAS JSON: {"title":"","category":"Ideia","body":""}\n\n' + tr }], 'Devolve apenas JSON válido.', true);
+                if (!res.text) { showToast(formatAIError(res.error)); return; }
+                try {
+                    const match = res.text.match(/\{[\s\S]*\}/);
+                    const parsed = JSON.parse(match ? match[0] : res.text);
+                    const cat = ['Ideia', 'Projeto', 'Tarefa', 'Gravação'].includes(parsed.category) ? parsed.category : 'Ideia';
+                    notes.unshift({ id: 'note_' + Date.now(), title: parsed.title || conv.title, category: cat, body: parsed.body || tr, createdAt: new Date().toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) });
+                    saveNotes(); showToast('Síntese guardada!');
+                } catch (e) { showToast('Erro ao interpretar síntese.'); }
+            });
+
+            document.getElementById('btnAddNote').addEventListener('click', () => {
+                const title = document.getElementById('noteTitle').value.trim(), category = document.getElementById('noteCat').value, body = document.getElementById('noteBody').value.trim();
+                if (!title && !body) { showToast('Escreve algo.'); return; }
+                notes.unshift({ id: 'note_' + Date.now(), title: title || 'Sem título', category, body, createdAt: new Date().toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) });
+                document.getElementById('noteTitle').value = ''; document.getElementById('noteBody').value = '';
+                saveNotes(); showToast('Nota guardada');
+            });
+
+            document.getElementById('noteSearch').addEventListener('input', renderNotes);
+            document.querySelectorAll('#noteFilters .chip').forEach(ch => ch.addEventListener('click', () => {
+                noteFilter = ch.dataset.cat;
+                document.querySelectorAll('#noteFilters .chip').forEach(c => c.classList.toggle('active', c.dataset.cat === noteFilter));
+                renderNotes();
+            }));
+            document.getElementById('btnExportIdeasMd').addEventListener('click', () => {
+                if (!notes.length) { showToast('Caderno vazio.'); return; }
+                shareOrDownload('caderno_ideias_' + Date.now() + '.md', '# Caderno de Ideias — ' + prefs.name + '\n\n' + notes.map(n => '## ' + n.title + ' [' + n.category + ']\n*' + n.createdAt + '*\n\n' + n.body).join('\n\n---\n\n'), 'text/markdown;charset=utf-8');
+            });
+
+            document.getElementById('prefName').addEventListener('input', e => { prefs.name = e.target.value.trim().toUpperCase() || 'AURA'; savePrefs(); });
+            document.querySelectorAll('.theme-btn').forEach(b => b.addEventListener('click', () => { prefs.theme = b.dataset.theme; savePrefs(); }));
+            document.getElementById('prefContinuous').addEventListener('change', e => { prefs.continuousMode = e.target.checked; if (!prefs.continuousMode && inContinuousSession) { inContinuousSession = false; clearTimeout(autoRestartTimer); if (appState === 'waiting') setAppState('idle'); } savePrefs(); });
+            document.getElementById('prefTts').addEventListener('change', e => { prefs.ttsEnabled = e.target.checked; if (!prefs.ttsEnabled) stopSpeaking(); savePrefs(); });
+            document.getElementById('prefVoiceEngine').addEventListener('change', e => { prefs.voiceEngine = e.target.value; savePrefs(); if (prefs.voiceEngine === 'puter') checkPuterAuthAsync(); });
+            document.getElementById('prefVoice').addEventListener('change', e => { prefs.voiceURI = e.target.value; savePrefs(); });
+            document.getElementById('prefPuterVoice').addEventListener('change', e => { prefs.puterVoicePreset = e.target.value; savePrefs(); });
+            document.getElementById('prefElevenKey').addEventListener('input', e => { prefs.elevenKey = e.target.value.trim(); savePrefs(); });
+            document.getElementById('prefElevenVoice').addEventListener('change', e => { prefs.elevenVoiceId = e.target.value; savePrefs(); });
+            document.getElementById('prefRate').addEventListener('input', e => { prefs.voiceRate = parseFloat(e.target.value); savePrefs(); });
+            document.getElementById('btnTestVoice').addEventListener('click', () => { unlockMobileAudio(); speakText('Olá! Eu sou a ' + prefs.name + '. Tudo pronto.', true, () => setAppState(inContinuousSession ? 'waiting' : 'idle')); });
+
+            window.addEventListener('resize', resizeCanvas);
+
+            /* ========================================================================
+             * 11. ARRANQUE
+             * ======================================================================== */
+            loadStorage(); resizeCanvas(); initParticles(); applyPreset('groq'); syncUI();
+            renderKeys(); renderConversations(); renderActiveChat(); renderNotes(); updateDiagnostics();
+            animateSphere();
+            setTimeout(checkPuterAuthAsync, 1200);
+        });
+    </script>
+</body>
+</html>
